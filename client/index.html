@@ -11,14 +11,15 @@
     <section class="hero">
       <p class="eyebrow">Hyperledger Fabric Supply Chain</p>
       <h1>Track product movement with a real Fabric ledger.</h1>
-      <p class="lead">Create assets, transfer ownership, and query history through a Fabric gateway API.</p>
+      <p class="lead">Create assets, transfer ownership through Manufacturer → Distributor → Retailer → Customer, and query history.</p>
+      <p id="statusBadge" class="status-badge">Checking Fabric connection...</p>
     </section>
 
     <section class="grid">
       <form id="createForm" class="card">
         <h2>Create Asset</h2>
-        <label>Asset ID <input name="assetId" required></label>
-        <label>Product Name <input name="productName" required></label>
+        <label>Asset ID <input name="assetId" placeholder="PROD001" required></label>
+        <label>Product Name <input name="productName" placeholder="Widget" required></label>
         <label>Owner <input name="owner" value="Manufacturer" required></label>
         <label>Location <input name="location" value="Factory" required></label>
         <label>Status <input name="status" value="Created" required></label>
@@ -27,24 +28,30 @@
 
       <form id="transferForm" class="card">
         <h2>Transfer Asset</h2>
-        <label>Asset ID <input name="assetId" required></label>
+        <label>Asset ID <input name="assetId" placeholder="PROD001" required></label>
         <label>New Owner <input name="newOwner" value="Distributor" required></label>
         <label>New Location <input name="newLocation" value="Warehouse" required></label>
-        <label>Status <input name="status" value="Transferred" required></label>
+        <label>Status <input name="status" value="In Transit" required></label>
         <button type="submit">Transfer on Fabric</button>
       </form>
 
       <form id="readForm" class="card">
         <h2>Read Asset</h2>
-        <label>Asset ID <input name="assetId" required></label>
+        <label>Asset ID <input name="assetId" placeholder="PROD001" required></label>
         <button type="submit">Get Asset</button>
       </form>
 
       <form id="historyForm" class="card">
         <h2>Asset History</h2>
-        <label>Asset ID <input name="assetId" required></label>
+        <label>Asset ID <input name="assetId" placeholder="PROD001" required></label>
         <button type="submit">Get History</button>
       </form>
+
+      <div class="card">
+        <h2>All Assets</h2>
+        <p class="hint">List every asset currently on the ledger.</p>
+        <button type="button" id="listAllBtn">List All Assets</button>
+      </div>
     </section>
 
     <section class="card output">

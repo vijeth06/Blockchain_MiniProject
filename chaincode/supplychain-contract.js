@@ -1,43 +1,113 @@
 const { Contract } = require('fabric-contract-api');
 
+const SUPPLY_CHAIN_STAGES = ['Manufacturer', 'Distributor', 'Retailer', 'Customer'];
+
+const VALID_TRANSITIONS = {
+  Manufacturer: 'Distributor',
+  Distributor: 'Retailer',
+  Retailer: 'Customer',
+};
+
+function requireNonEmpty(value, fieldName) {
+  if (value === undefined || value === null || String(value).trim() === '') {
+    throw new Error(`${fieldName} is required`);
+  }
+  return String(value).trim();
+}
+
+function parseAsset(assetString) {
+  try {
+    return JSON.parse(assetString);
+  } catch (error) {
+    throw new Error('Stored asset data is corrupted');
+  }
+}
+
+function getTxTimestamp(ctx) {
+  const ts = ctx.stub.getTxTimestamp();
+  return new Date(ts.seconds.toNumber() * 1000 + Math.round(ts.nanos / 1e6)).toISOString();
+}
+
 class SupplyChainContract extends Contract {
+  async Init(ctx) {
+    console.log('SupplyChain chaincode initialized');
+  }
+
   async createAsset(ctx, assetId, productName, owner, location, status) {
-    const exists = await this.assetExists(ctx, assetId);
+    const id = requireNonEmpty(assetId, 'assetId');
+    const name = requireNonEmpty(productName, 'productName');
+    const assetOwner = requireNonEmpty(owner, 'owner');
+    const assetLocation = requireNonEmpty(location, 'location');
+    const assetStatus = requireNonEmpty(status, 'status');
+
+    if (!SUPPLY_CHAIN_STAGES.includes(assetOwner)) {
+      throw new Error(
+        `Invalid owner "${assetOwner}". Must be one of: ${SUPPLY_CHAIN_STAGES.join(', ')}`
+      );
+    }
+
+    if (assetOwner !== 'Manufacturer') {
+      throw new Error('New assets must start with owner "Manufacturer"');
+    }
+
+    const exists = await this.assetExists(ctx, id);
     if (exists) {
-      throw new Error(`Asset ${assetId} already exists`);
+      throw new Error(`Asset ${id} already exists`);
     }
 
     const asset = {
-      assetId,
-      productName,
-      owner,
-      location,
-      status,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      assetId: id,
+      productName: name,
+      owner: assetOwner,
+      location: assetLocation,
+      status: assetStatus,
+      createdAt: getTxTimestamp(ctx),
+      updatedAt: getTxTimestamp(ctx),
     };
 
-    await ctx.stub.putState(assetId, Buffer.from(JSON.stringify(asset)));
+    await ctx.stub.putState(id, Buffer.from(JSON.stringify(asset)));
     return JSON.stringify(asset);
   }
 
   async transferAsset(ctx, assetId, newOwner, newLocation, status) {
-    const assetString = await this.readAsset(ctx, assetId);
-    const asset = JSON.parse(assetString);
+    const id = requireNonEmpty(assetId, 'assetId');
+    const nextOwner = requireNonEmpty(newOwner, 'newOwner');
+    const nextLocation = requireNonEmpty(newLocation, 'newLocation');
+    const nextStatus = requireNonEmpty(status, 'status');
 
-    asset.owner = newOwner;
-    asset.location = newLocation;
-    asset.status = status;
-    asset.updatedAt = new Date().toISOString();
+    if (!SUPPLY_CHAIN_STAGES.includes(nextOwner)) {
+      throw new Error(
+        `Invalid newOwner "${nextOwner}". Must be one of: ${SUPPLY_CHAIN_STAGES.join(', ')}`
+      );
+    }
 
-    await ctx.stub.putState(assetId, Buffer.from(JSON.stringify(asset)));
+    const assetString = await this.readAsset(ctx, id);
+    const asset = parseAsset(assetString);
+
+    const expectedNext = VALID_TRANSITIONS[asset.owner];
+    if (!expectedNext) {
+      throw new Error(`Asset at "${asset.owner}" cannot be transferred further`);
+    }
+    if (nextOwner !== expectedNext) {
+      throw new Error(
+        `Invalid transfer: ${asset.owner} must transfer to ${expectedNext}, not ${nextOwner}`
+      );
+    }
+
+    asset.owner = nextOwner;
+    asset.location = nextLocation;
+    asset.status = nextStatus;
+    asset.updatedAt = getTxTimestamp(ctx);
+
+    await ctx.stub.putState(id, Buffer.from(JSON.stringify(asset)));
     return JSON.stringify(asset);
   }
 
   async readAsset(ctx, assetId) {
-    const assetBuffer = await ctx.stub.getState(assetId);
+    const id = requireNonEmpty(assetId, 'assetId');
+    const assetBuffer = await ctx.stub.getState(id);
     if (!assetBuffer || assetBuffer.length === 0) {
-      throw new Error(`Asset ${assetId} does not exist`);
+      throw new Error(`Asset ${id} does not exist`);
     }
     return assetBuffer.toString();
   }
@@ -51,7 +121,10 @@ class SupplyChainContract extends Contract {
       if (result.value && result.value.value.toString()) {
         const assetString = result.value.value.toString('utf8');
         try {
-          assets.push(JSON.parse(assetString));
+          const parsed = JSON.parse(assetString);
+          if (parsed.assetId) {
+            assets.push(parsed);
+          }
         } catch (error) {
           // Skip non-JSON system keys.
         }
@@ -64,7 +137,13 @@ class SupplyChainContract extends Contract {
   }
 
   async getAssetHistory(ctx, assetId) {
-    const iterator = await ctx.stub.getHistoryForKey(assetId);
+    const id = requireNonEmpty(assetId, 'assetId');
+    const exists = await this.assetExists(ctx, id);
+    if (!exists) {
+      throw new Error(`Asset ${id} does not exist`);
+    }
+
+    const iterator = await ctx.stub.getHistoryForKey(id);
     const history = [];
 
     while (true) {
@@ -85,7 +164,8 @@ class SupplyChainContract extends Contract {
   }
 
   async assetExists(ctx, assetId) {
-    const assetBuffer = await ctx.stub.getState(assetId);
+    const id = requireNonEmpty(assetId, 'assetId');
+    const assetBuffer = await ctx.stub.getState(id);
     return assetBuffer && assetBuffer.length > 0;
   }
 }

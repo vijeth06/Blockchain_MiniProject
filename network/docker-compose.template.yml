@@ -6,7 +6,7 @@ networks:
 
 services:
   ca.org1.example.com:
-    image: hyperledger/fabric-ca:2.5
+    image: hyperledger/fabric-ca:1.5.17
     container_name: ca.org1.example.com
     environment:
       - FABRIC_CA_SERVER_CA_NAME=ca-org1
@@ -19,7 +19,7 @@ services:
       - fabric_test
 
   peer0.org1.example.com:
-    image: hyperledger/fabric-peer:2.5
+    image: hyperledger/fabric-peer:2.5.16
     container_name: peer0.org1.example.com
     environment:
       - CORE_PEER_ID=peer0.org1.example.com
@@ -34,7 +34,7 @@ services:
       - fabric_test
 
   peer0.org2.example.com:
-    image: hyperledger/fabric-peer:2.5
+    image: hyperledger/fabric-peer:2.5.16
     container_name: peer0.org2.example.com
     environment:
       - CORE_PEER_ID=peer0.org2.example.com
@@ -49,7 +49,7 @@ services:
       - fabric_test
 
   orderer.example.com:
-    image: hyperledger/fabric-orderer:2.5
+    image: hyperledger/fabric-orderer:2.5.16
     container_name: orderer.example.com
     environment:
       - ORDERER_GENERAL_LOCALMSPID=OrdererMSP
@@ -57,11 +57,13 @@ services:
       - ORDERER_GENERAL_LISTENPORT=7050
     ports:
       - '7050:7050'
+    volumes:
+      - ./channel-artifacts/genesis.block:/etc/hyperledger/fabric/genesisblock
     networks:
       - fabric_test
 
   cli:
-    image: hyperledger/fabric-tools:2.5
+    image: hyperledger/fabric-tools:2.5.16
     container_name: cli
     tty: true
     stdin_open: true

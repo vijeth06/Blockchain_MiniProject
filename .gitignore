@@ -1,0 +1,30 @@
+# ── Node.js ───────────────────────────────────────────────────
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# ── Secrets & runtime-generated files ────────────────────────
+# Never commit wallet identities or private keys
+gateway/wallet/
+gateway/.env
+.env
+
+# Generated connection profile (contains live TLS certs from the network)
+# Regenerated each run by: node gateway/generate-ccp.js
+gateway/connection-org1.json
+
+# ── Crypto material (private keys must never be committed) ───
+network/crypto/ordererOrganizations/
+network/crypto/peerOrganizations/
+
+# ── OS ────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+# ── Editors ───────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo

@@ -4,12 +4,19 @@
   "private": true,
   "main": "app.js",
   "scripts": {
-    "start": "node app.js"
+    "start": "node app.js",
+    "enroll:admin": "node enrollAdmin.js",
+    "enroll:user": "node registerUser.js",
+    "enroll": "node enrollAdmin.js && node registerUser.js",
+    "setup": "npm install && cd ../chaincode && npm install && cd ../gateway && npm run enroll"
   },
   "dependencies": {
     "@grpc/grpc-js": "^1.12.2",
+    "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
-    "fabric-network": "^2.2.20"
+    "fabric-ca-client": "^2.2.20",
+    "fabric-network": "^2.2.20",
+    "helmet": "^8.0.0"
   }
 }

@@ -5,15 +5,27 @@ fabric-supply-chain/
 ├── README.md
 ├── docs/
 │   ├── architecture.md
-│   └── folder-structure.md
+│   ├── folder-structure.md
+│   ├── setup.md
+│   ├── use-cases.md
+│   └── next-steps.md
 ├── chaincode/
-│   └── supplychain-contract.js
+│   ├── supplychain-contract.js
+│   ├── index.js
+│   └── test/
+│       └── supplychain-contract.test.js
 ├── gateway/
-│   └── app.js
+│   ├── app.js
+│   ├── enrollAdmin.js
+│   ├── registerUser.js
+│   └── package.json
 ├── client/
-│   └── index.html
+│   ├── index.html
+│   ├── app.js
+│   └── style.css
 └── network/
     └── connections/
+        └── connection-org1.json
 ```
 
 ## Why each folder exists

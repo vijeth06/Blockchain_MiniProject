@@ -4,10 +4,14 @@
   "private": true,
   "main": "index.js",
   "scripts": {
-    "start": "node index.js"
+    "start": "fabric-chaincode-node start",
+    "test": "mocha test/**/*.test.js"
   },
   "dependencies": {
-    "fabric-contract-api": "^2.2.20",
-    "fabric-shim": "^2.2.20"
+    "fabric-contract-api": "~2.5.0",
+    "fabric-shim": "~2.5.0"
+  },
+  "devDependencies": {
+    "mocha": "^10.7.3"
   }
 }
