@@ -2,6 +2,8 @@
 # view-blockchain.sh — View all blockchain data
 # Run from WSL: bash /mnt/d/BlockChain/fabric-supply-chain/scripts/view-blockchain.sh
 
+set -euo pipefail
+
 export PATH="/mnt/d/BlockChain/fabric-samples/bin:$PATH"
 export FABRIC_CFG_PATH="/mnt/d/BlockChain/fabric-samples/test-network/config"
 export CORE_PEER_TLS_ENABLED=true
@@ -18,24 +20,29 @@ echo "========================================================"
 # ── 1. Channel info ──────────────────────────────────────────
 echo ""
 echo "── CHANNEL INFO ────────────────────────────────────────"
-peer channel getinfo -c mychannel 2>&1
+peer channel getinfo -c mychannel 2>&1 || echo "  ERROR: Cannot get channel info. Is the network running?"
 
 # ── 2. Committed chaincode ───────────────────────────────────
 echo ""
 echo "── DEPLOYED CHAINCODE ──────────────────────────────────"
-peer lifecycle chaincode querycommitted --channelID mychannel 2>&1
+peer lifecycle chaincode querycommitted --channelID mychannel 2>&1 || echo "  ERROR: Cannot query chaincode. Is chaincode deployed?"
 
 # ── 3. World State — current asset values ───────────────────
 echo ""
 echo "── WORLD STATE (current ledger values) ─────────────────"
-peer chaincode query -C mychannel -n supplychain \
-  -c '{"Args":["getAllAssets"]}' 2>&1 | python3 -m json.tool
+ASSETS=$(peer chaincode query -C mychannel -n supplychain \
+  -c '{"Args":["getAllAssets"]}' 2>&1) || echo "  No assets found or chaincode not accessible."
+if [ ! -z "$ASSETS" ]; then
+  echo "$ASSETS" | python3 -m json.tool 2>/dev/null || echo "$ASSETS"
+fi
 
 # ── 4. Asset history ─────────────────────────────────────────
 echo ""
 echo "── ASSET HISTORY for PROD001 (full audit trail) ────────"
-peer chaincode query -C mychannel -n supplychain \
-  -c '{"Args":["getAssetHistory","PROD001"]}' 2>&1 | python3 -c "
+HISTORY=$(peer chaincode query -C mychannel -n supplychain \
+  -c '{"Args":["getAssetHistory","PROD001"]}' 2>&1) || echo "  No history found (asset may not exist yet)."
+if [ ! -z "$HISTORY" ]; then
+  echo "$HISTORY" | python3 -c "
 import sys, json, base64
 data = json.load(sys.stdin)
 print(f'  Total entries: {len(data)}')
@@ -51,27 +58,39 @@ for i, e in enumerate(data):
         owner = status = loc = '?'
     print(f'  [{i+1}] TxID: {str(tx)[:32]}...')
     print(f'       Owner: {owner} | Location: {loc} | Status: {status}')
-"
+" 2>/dev/null || echo "$HISTORY"
+fi
 
-# ── 5. Fetch and decode specific blocks ──────────────────────
+# ── 5. Fetch and decode latest blocks ────────────────────────
 echo ""
-echo "── RAW BLOCK DATA (blocks 6-9 = user transactions) ────"
-for BLK in 6 7 8 9; do
-  peer channel fetch $BLK /tmp/blk${BLK}.pb -c mychannel \
-    -o localhost:7050 \
-    --ordererTLSHostnameOverride orderer.example.com \
-    --cafile "$ORDERER_CA" \
-    --tls 2>/dev/null || continue
+echo "── LATEST BLOCKS (last 4 committed blocks) ────────────"
 
-  echo ""
-  echo "  ─── Block #${BLK} ─────────────────────────────────"
-  configtxlator proto_decode --input /tmp/blk${BLK}.pb --type common.Block 2>/dev/null | python3 -c "
+# Get the latest block number
+LATEST_BLOCK=$(peer channel getinfo -c mychannel 2>/dev/null | grep -oP '(?<=height: )\d+' || echo "0")
+if [ "$LATEST_BLOCK" = "0" ] || [ -z "$LATEST_BLOCK" ]; then
+  echo "  Cannot determine block height. Is the network running?"
+else
+  echo "  Current block height: $LATEST_BLOCK"
+  
+  # Calculate start block (show last 4 blocks, minimum block 1)
+  START_BLOCK=$((LATEST_BLOCK > 4 ? LATEST_BLOCK - 3 : 1))
+  
+  for BLK in $(seq $START_BLOCK $LATEST_BLOCK); do
+    peer channel fetch $BLK /tmp/blk${BLK}.pb -c mychannel \
+      -o localhost:7050 \
+      --ordererTLSHostnameOverride orderer.example.com \
+      --cafile "$ORDERER_CA" \
+      --tls 2>/dev/null || continue
+
+    echo ""
+    echo "  ─── Block #${BLK} ─────────────────────────────────"
+    configtxlator proto_decode --input /tmp/blk${BLK}.pb --type common.Block 2>/dev/null | python3 -c "
 import sys, json, base64
 b = json.load(sys.stdin)
 hdr = b['header']
 print(f\"  Block     : #{hdr['number']}\")
-print(f\"  DataHash  : {hdr['data_hash'][:28]}...\")
-print(f\"  PrevHash  : {hdr['previous_hash'][:28]}...\")
+print(f\"  DataHash  : {hdr.get('data_hash','N/A')[:28]}...\")
+print(f\"  PrevHash  : {hdr.get('previous_hash','N/A')[:28]}...\")
 txs = b['data']['data']
 print(f'  Tx count  : {len(txs)}')
 for tx in txs:
@@ -87,8 +106,9 @@ for tx in txs:
         if args:
             print(f'  Function  : {args[0]}')
             print(f'  Arguments : {args[1:]}')
-" 2>/dev/null
-done
+" 2>/dev/null || echo "  Could not decode block $BLK"
+  done
+fi
 
 echo ""
 echo "========================================================"
